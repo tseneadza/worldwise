@@ -1,0 +1,16 @@
+[project]
+name = "worldwise"
+version = "0.1.0"
+description = "Educational app for learning about countries of the world"
+readme = "README.md"
+requires-python = ">=3.11"
+
+[tool.uv.workspace]
+members = ["core", "backend", "cli"]
+
+[tool.uv.sources]
+worldwise-core = { workspace = true }
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "core/tests", "backend/tests", "cli/tests"]
+pythonpath = ["core", "backend", "cli"]
