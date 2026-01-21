@@ -14,3 +14,8 @@ worldwise-core = { workspace = true }
 [tool.pytest.ini_options]
 testpaths = ["tests", "core/tests", "backend/tests", "cli/tests"]
 pythonpath = ["core", "backend", "cli"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.2",
+]
