@@ -1,0 +1,23 @@
+{
+  "id": "worldwise",
+  "name": "WorldWise",
+  "description": "Educational platform for learning about countries of the world with AI-powered Q&A",
+  "version": "0.1.0",
+  "type": "web",
+  "icon": "🌍",
+  "category": "education",
+  
+  "web": {
+    "enabled": true,
+    "entry": "start.sh",
+    "port": 5173,
+    "framework": "fullstack",
+    "command": ["./start.sh"]
+  },
+  
+  "desktop": {
+    "enabled": false
+  },
+  
+  "tags": ["education", "geography", "countries", "ai", "fastapi", "react", "maps", "leaflet"]
+}
