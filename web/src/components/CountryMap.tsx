@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useId } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import type { Country } from '../types/country'
@@ -9,18 +9,25 @@ interface CountryMapProps {
 }
 
 export function CountryMap({ country, className = 'h-64' }: CountryMapProps) {
-  const mapRef = useRef<HTMLDivElement>(null)
+  const mapId = useId()
   const mapInstanceRef = useRef<L.Map | null>(null)
 
   useEffect(() => {
-    if (!mapRef.current) return
+    const container = document.getElementById(mapId)
+    if (!container) return
 
-    // Clean up previous map instance
+    // Clean up previous map instance if it exists
     if (mapInstanceRef.current) {
       mapInstanceRef.current.remove()
+      mapInstanceRef.current = null
     }
 
-    const map = L.map(mapRef.current).setView(
+    // Also check if Leaflet already initialized on this container
+    if ((container as any)._leaflet_id) {
+      delete (container as any)._leaflet_id
+    }
+
+    const map = L.map(container).setView(
       [country.latitude, country.longitude],
       5
     )
@@ -37,9 +44,12 @@ export function CountryMap({ country, className = 'h-64' }: CountryMapProps) {
     mapInstanceRef.current = map
 
     return () => {
-      map.remove()
+      if (mapInstanceRef.current) {
+        mapInstanceRef.current.remove()
+        mapInstanceRef.current = null
+      }
     }
-  }, [country])
+  }, [country, mapId])
 
-  return <div ref={mapRef} className={className} />
+  return <div id={mapId} className={className} />
 }
