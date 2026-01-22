@@ -1,0 +1,1 @@
+"""WorldWise Backend - FastAPI application."""

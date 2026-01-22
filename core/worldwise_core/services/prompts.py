@@ -20,3 +20,52 @@ USER_PROMPT_TEMPLATE = """Based on the following country data:
 Please answer this question: {question}
 
 Provide a concise, accurate answer. If the answer requires information not in the data above, you may use your general knowledge but please indicate when doing so."""
+
+
+IDENTIFY_COUNTRIES_PROMPT = """Analyze this question and identify any country names mentioned:
+
+Question: {question}
+
+Return ONLY a JSON array of country names mentioned. If no countries are mentioned, return an empty array.
+Examples:
+- "What is the capital of France?" → ["France"]
+- "Compare Germany and Italy" → ["Germany", "Italy"]
+- "What is the largest ocean?" → []
+- "Tell me about Portugal's beaches" → ["Portugal"]
+
+Return ONLY the JSON array, nothing else."""
+
+
+GENERATE_COUNTRY_DATA_PROMPT = """Generate comprehensive data for the country: {country_name}
+
+You must return ONLY valid JSON matching this exact structure (no markdown, no explanation):
+
+{{
+  "iso_code": "XX",
+  "name": "Common Name",
+  "official_name": "Official Full Name",
+  "capital": "Capital City",
+  "region": "Geographic Region",
+  "subregion": "Geographic Subregion",
+  "population": 0,
+  "area_km2": 0.0,
+  "government_type": "democracy|monarchy|constitutional_monarchy|communist|authoritarian|theocracy|federal_republic|parliamentary|other",
+  "languages": ["Language1", "Language2"],
+  "currency": "XXX",
+  "latitude": 0.0,
+  "longitude": 0.0,
+  "alliances": ["NATO", "UN", "EU", "ASEAN", "AU", "BRICS", "G7", "G20", "Commonwealth"],
+  "bordering_countries": ["XX", "YY"],
+  "head_of_state": "Name or null",
+  "head_of_government": "Name or null",
+  "flag_emoji": "🇽🇽",
+  "interesting_facts": ["Fact 1", "Fact 2", "Fact 3"]
+}}
+
+Rules:
+- iso_code: Use the 2-letter ISO 3166-1 alpha-2 code
+- government_type: Must be exactly one of the listed options
+- alliances: Only include alliances from the list that the country is actually a member of
+- latitude/longitude: Use the capital city's coordinates
+- population and area_km2: Use current/recent accurate data
+- Return ONLY the JSON object, no other text"""

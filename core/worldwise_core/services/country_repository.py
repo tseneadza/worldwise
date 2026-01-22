@@ -48,3 +48,24 @@ class CountryRepository:
 
     def get_eu_members(self) -> list[Country]:
         return self.filter_by_alliance(Alliance.EU)
+
+    def create(self, country: Country) -> Country:
+        """Add a new country to the database."""
+        db_country = CountryDB.from_pydantic(country)
+        self.session.add(db_country)
+        self.session.commit()
+        self.session.refresh(db_country)
+        return db_country.to_pydantic()
+
+    def exists(self, iso_code: str) -> bool:
+        """Check if a country exists by ISO code."""
+        return self.session.query(CountryDB).filter(
+            CountryDB.iso_code == iso_code.upper()
+        ).first() is not None
+
+    def search_by_name_exact(self, name: str) -> Optional[Country]:
+        """Find country by exact name match (case-insensitive)."""
+        result = self.session.query(CountryDB).filter(
+            CountryDB.name.ilike(name)
+        ).first()
+        return result.to_pydantic() if result else None

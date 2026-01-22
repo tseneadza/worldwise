@@ -34,7 +34,7 @@
 
 /* Leaflet map customizations */
 .leaflet-container {
-  @apply rounded-lg;
+  @apply h-full w-full rounded-lg;
 }
 
 /* Custom scrollbar */

@@ -1,9 +1,15 @@
+import json
 from typing import Optional
 from pydantic import BaseModel, Field
 from anthropic import Anthropic
 
-from worldwise_core.models.country import Country
-from worldwise_core.services.prompts import SYSTEM_PROMPT, USER_PROMPT_TEMPLATE
+from worldwise_core.models.country import Country, GovernmentType, Alliance
+from worldwise_core.services.prompts import (
+    SYSTEM_PROMPT,
+    USER_PROMPT_TEMPLATE,
+    IDENTIFY_COUNTRIES_PROMPT,
+    GENERATE_COUNTRY_DATA_PROMPT,
+)
 
 
 class AIResponse(BaseModel):
@@ -81,3 +87,87 @@ class AIService:
             confidence=0.9 if countries else 0.7,
             sources=sources,
         )
+
+    def identify_countries(self, question: str) -> list[str]:
+        """Identify country names mentioned in a question."""
+        prompt = IDENTIFY_COUNTRIES_PROMPT.format(question=question)
+
+        response = self.client.messages.create(
+            model=self.model,
+            max_tokens=256,
+            messages=[{"role": "user", "content": prompt}],
+        )
+
+        try:
+            text = response.content[0].text.strip()
+            # Handle potential markdown code blocks
+            if text.startswith("```"):
+                text = text.split("```")[1]
+                if text.startswith("json"):
+                    text = text[4:]
+            countries = json.loads(text)
+            return countries if isinstance(countries, list) else []
+        except (json.JSONDecodeError, IndexError):
+            return []
+
+    def generate_country_data(self, country_name: str) -> Optional[Country]:
+        """Generate comprehensive country data using AI."""
+        prompt = GENERATE_COUNTRY_DATA_PROMPT.format(country_name=country_name)
+
+        response = self.client.messages.create(
+            model=self.model,
+            max_tokens=1024,
+            messages=[{"role": "user", "content": prompt}],
+        )
+
+        try:
+            text = response.content[0].text.strip()
+            # Handle potential markdown code blocks
+            if text.startswith("```"):
+                text = text.split("```")[1]
+                if text.startswith("json"):
+                    text = text[4:]
+                text = text.strip()
+
+            data = json.loads(text)
+
+            # Parse government type
+            gov_type_str = data.get("government_type", "other").lower().replace(" ", "_")
+            try:
+                gov_type = GovernmentType(gov_type_str)
+            except ValueError:
+                gov_type = GovernmentType.OTHER
+
+            # Parse alliances - only keep valid ones
+            valid_alliances = []
+            for alliance_str in data.get("alliances", []):
+                try:
+                    valid_alliances.append(Alliance(alliance_str))
+                except ValueError:
+                    pass  # Skip invalid alliances
+
+            return Country(
+                iso_code=data["iso_code"].upper(),
+                name=data["name"],
+                official_name=data["official_name"],
+                capital=data["capital"],
+                region=data["region"],
+                subregion=data["subregion"],
+                population=int(data["population"]),
+                area_km2=float(data["area_km2"]),
+                government_type=gov_type,
+                languages=data.get("languages", []),
+                currency=data["currency"],
+                latitude=float(data["latitude"]),
+                longitude=float(data["longitude"]),
+                alliances=valid_alliances,
+                bordering_countries=data.get("bordering_countries", []),
+                head_of_state=data.get("head_of_state"),
+                head_of_government=data.get("head_of_government"),
+                flag_emoji=data.get("flag_emoji"),
+                interesting_facts=data.get("interesting_facts", []),
+            )
+        except (json.JSONDecodeError, KeyError, ValueError) as e:
+            # Log error in production; for now return None
+            print(f"Failed to generate country data for {country_name}: {e}")
+            return None
