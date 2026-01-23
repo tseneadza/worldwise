@@ -13,7 +13,8 @@
 ### AI Integration
 - [x] Integrate Anthropic Claude API
 - [x] Implement basic Q&A mode
-- [ ] Add AI-powered country discovery (auto-add missing countries)
+- [x] Add AI-powered country discovery (auto-add missing countries)
+- [x] AI response timer and conversation memory
 
 ### Web App
 - [x] Country list page with filtering
@@ -25,7 +26,7 @@
 - [x] Unit tests for core library
 - [x] API tests for backend
 - [x] README with setup instructions
-- [ ] Add integration tests
+- [x] Add integration tests (24 tests covering territory filters, AI, end-to-end workflows)
 
 ## Phase 2 (Future)
 

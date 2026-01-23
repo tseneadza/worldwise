@@ -260,6 +260,10 @@ class TestAIEndpoint:
     """Tests for the AI ask endpoint."""
 
     def test_ask_without_api_key(self, client):
+        # Clear any previous overrides to ensure no AI service
+        from app.routes.ai import get_ai_service as ai_get_service
+        client.app.dependency_overrides[ai_get_service] = lambda: None
+
         response = client.post(
             "/api/ai/ask",
             json={"question": "What is the capital of France?"},
@@ -269,8 +273,11 @@ class TestAIEndpoint:
         assert "not configured" in data["detail"].lower()
 
     def test_ask_with_mock_ai_service(self, client, test_engine):
-        # Create mock AI service
+        # Create mock AI service with all required methods
         mock_service = Mock()
+        mock_service.is_add_countries_request.return_value = False
+        mock_service.is_database_query.return_value = False
+        mock_service.identify_countries.return_value = ["France"]
         mock_service.ask.return_value = Mock(
             answer="The capital of France is Paris.",
             confidence=0.9,
@@ -292,6 +299,9 @@ class TestAIEndpoint:
 
     def test_ask_with_country_codes(self, client, test_engine):
         mock_service = Mock()
+        mock_service.is_add_countries_request.return_value = False
+        mock_service.is_database_query.return_value = False
+        mock_service.identify_countries.return_value = []
         mock_service.ask.return_value = Mock(
             answer="France is located in Western Europe.",
             confidence=0.95,
