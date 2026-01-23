@@ -65,7 +65,9 @@ class Country(BaseModel):
     alliances: list[Alliance] = Field(default_factory=list, description="International alliances")
     bordering_countries: list[str] = Field(default_factory=list, description="ISO codes of bordering countries")
     head_of_state: Optional[str] = Field(None, description="Current head of state")
+    head_of_state_image_url: Optional[str] = Field(None, description="URL to head of state portrait image")
     head_of_government: Optional[str] = Field(None, description="Current head of government")
+    head_of_government_image_url: Optional[str] = Field(None, description="URL to head of government portrait image")
     flag_emoji: Optional[str] = Field(None, description="Flag emoji")
     interesting_facts: list[str] = Field(default_factory=list, description="Notable facts")
 

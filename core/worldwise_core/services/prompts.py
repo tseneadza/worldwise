@@ -120,7 +120,9 @@ You must return ONLY valid JSON matching this exact structure (no markdown, no e
   "alliances": ["NATO", "UN", "EU", "ASEAN", "AU", "BRICS", "G7", "G20", "Commonwealth"],
   "bordering_countries": ["XX", "YY"],
   "head_of_state": "Name or null",
+  "head_of_state_image_url": "https://... or null",
   "head_of_government": "Name or null",
+  "head_of_government_image_url": "https://... or null",
   "flag_emoji": "🇽🇽 or 🏳️",
   "interesting_facts": ["Fact 1", "Fact 2", "Fact 3"]
 }}
@@ -138,4 +140,6 @@ Rules:
 - alliances: Only include alliances from the list that apply. Territories typically don't have independent alliance memberships
 - latitude/longitude: Use the capital/administrative center coordinates
 - population and area_km2: Use current/recent accurate data
+- head_of_state_image_url: Official portrait URL from Wikipedia Commons (format: https://upload.wikimedia.org/wikipedia/commons/thumb/.../Name.jpg/200px-Name.jpg) or null if unavailable
+- head_of_government_image_url: Same format as above, or null. If head of state and government are the same person, use the same URL
 - Return ONLY the JSON object, no other text"""

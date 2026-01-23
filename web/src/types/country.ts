@@ -24,7 +24,9 @@ export interface Country {
   alliances: string[]
   bordering_countries: string[]
   head_of_state: string | null
+  head_of_state_image_url: string | null
   head_of_government: string | null
+  head_of_government_image_url: string | null
   flag_emoji: string | null
   interesting_facts: string[]
   is_sovereign: boolean

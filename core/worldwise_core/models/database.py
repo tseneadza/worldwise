@@ -38,7 +38,9 @@ class CountryDB(Base):
     alliances: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     bordering_countries: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     head_of_state: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+    head_of_state_image_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     head_of_government: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+    head_of_government_image_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     flag_emoji: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)
     interesting_facts: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
@@ -62,7 +64,9 @@ class CountryDB(Base):
             alliances=[Alliance(a) for a in json.loads(self.alliances)] if self.alliances else [],
             bordering_countries=json.loads(self.bordering_countries) if self.bordering_countries else [],
             head_of_state=self.head_of_state,
+            head_of_state_image_url=self.head_of_state_image_url,
             head_of_government=self.head_of_government,
+            head_of_government_image_url=self.head_of_government_image_url,
             flag_emoji=self.flag_emoji,
             interesting_facts=json.loads(self.interesting_facts) if self.interesting_facts else [],
         )
@@ -88,7 +92,9 @@ class CountryDB(Base):
             alliances=json.dumps([a.value for a in country.alliances]) if country.alliances else None,
             bordering_countries=json.dumps(country.bordering_countries) if country.bordering_countries else None,
             head_of_state=country.head_of_state,
+            head_of_state_image_url=country.head_of_state_image_url,
             head_of_government=country.head_of_government,
+            head_of_government_image_url=country.head_of_government_image_url,
             flag_emoji=country.flag_emoji,
             interesting_facts=json.dumps(country.interesting_facts) if country.interesting_facts else None,
         )

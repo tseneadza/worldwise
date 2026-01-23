@@ -308,7 +308,9 @@ class AIService:
                 alliances=valid_alliances,
                 bordering_countries=data.get("bordering_countries", []),
                 head_of_state=data.get("head_of_state"),
+                head_of_state_image_url=data.get("head_of_state_image_url"),
                 head_of_government=data.get("head_of_government"),
+                head_of_government_image_url=data.get("head_of_government_image_url"),
                 flag_emoji=data.get("flag_emoji"),
                 interesting_facts=data.get("interesting_facts", []),
             )
