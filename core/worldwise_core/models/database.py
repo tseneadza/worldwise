@@ -4,7 +4,7 @@ from typing import Optional
 from sqlalchemy import String, Integer, Float, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-from worldwise_core.models.country import Country, GovernmentType, Alliance
+from worldwise_core.models.country import Country, GovernmentType, Alliance, TerritoryType
 
 
 class Base(DeclarativeBase):
@@ -27,6 +27,12 @@ class CountryDB(Base):
     currency: Mapped[str] = mapped_column(String(10), nullable=False)
     latitude: Mapped[float] = mapped_column(Float, nullable=False)
     longitude: Mapped[float] = mapped_column(Float, nullable=False)
+
+    # Territory classification
+    territory_type: Mapped[str] = mapped_column(
+        String(30), nullable=False, default="sovereign_state", index=True
+    )
+    parent_country: Mapped[Optional[str]] = mapped_column(String(3), nullable=True)
 
     # Optional fields stored as JSON strings
     alliances: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
@@ -51,6 +57,8 @@ class CountryDB(Base):
             currency=self.currency,
             latitude=self.latitude,
             longitude=self.longitude,
+            territory_type=TerritoryType(self.territory_type) if self.territory_type else TerritoryType.SOVEREIGN_STATE,
+            parent_country=self.parent_country,
             alliances=[Alliance(a) for a in json.loads(self.alliances)] if self.alliances else [],
             bordering_countries=json.loads(self.bordering_countries) if self.bordering_countries else [],
             head_of_state=self.head_of_state,
@@ -75,6 +83,8 @@ class CountryDB(Base):
             currency=country.currency,
             latitude=country.latitude,
             longitude=country.longitude,
+            territory_type=country.territory_type.value,
+            parent_country=country.parent_country,
             alliances=json.dumps([a.value for a in country.alliances]) if country.alliances else None,
             bordering_countries=json.dumps(country.bordering_countries) if country.bordering_countries else None,
             head_of_state=country.head_of_state,

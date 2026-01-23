@@ -3,7 +3,7 @@ from typing import Annotated, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from worldwise_core.models.country import Country, Alliance
+from worldwise_core.models.country import Country, Alliance, TerritoryType
 from worldwise_core.services.ai_service import AIService
 from worldwise_core.services.country_repository import CountryRepository
 
@@ -46,6 +46,8 @@ def country_to_response(country: Country) -> CountryResponse:
         currency=country.currency,
         latitude=country.latitude,
         longitude=country.longitude,
+        territory_type=country.territory_type,
+        parent_country=country.parent_country,
         alliances=country.alliances,
         bordering_countries=country.bordering_countries,
         head_of_state=country.head_of_state,
@@ -54,6 +56,8 @@ def country_to_response(country: Country) -> CountryResponse:
         interesting_facts=country.interesting_facts,
         is_nato_member=country.is_nato_member,
         is_eu_member=country.is_eu_member,
+        is_sovereign=country.is_sovereign,
+        is_territory=country.is_territory,
     )
 
 
@@ -63,6 +67,10 @@ def list_countries(
     region: Optional[str] = Query(None, description="Filter by region"),
     nato: Optional[bool] = Query(None, description="Filter by NATO membership"),
     eu: Optional[bool] = Query(None, description="Filter by EU membership"),
+    territory_type: Optional[str] = Query(
+        None,
+        description="Filter by territory type: sovereign_state, disputed_territory, dependent_territory, autonomous_region, special_admin, or 'territories' for all non-sovereign"
+    ),
 ) -> CountryListResponse:
     """
     List all countries with optional filters.
@@ -70,6 +78,7 @@ def list_countries(
     - **region**: Filter by geographic region (e.g., "Europe", "Asia")
     - **nato**: Filter by NATO membership (true/false)
     - **eu**: Filter by EU membership (true/false)
+    - **territory_type**: Filter by territory type (e.g., "sovereign_state", "disputed_territory", or "territories" for all non-sovereign)
     """
     repo = CountryRepository(session)
 
@@ -78,6 +87,21 @@ def list_countries(
         countries = repo.filter_by_region(region)
     else:
         countries = repo.get_all()
+
+    # Apply territory type filter
+    if territory_type is not None:
+        if territory_type.lower() == "territories":
+            # Special case: all non-sovereign territories
+            countries = [c for c in countries if c.territory_type != TerritoryType.SOVEREIGN_STATE]
+        elif territory_type.lower() == "sovereign" or territory_type.lower() == "sovereign_state":
+            countries = [c for c in countries if c.territory_type == TerritoryType.SOVEREIGN_STATE]
+        else:
+            # Try to match specific territory type
+            try:
+                tt = TerritoryType(territory_type.lower())
+                countries = [c for c in countries if c.territory_type == tt]
+            except ValueError:
+                pass  # Invalid territory type, ignore filter
 
     # Apply NATO filter
     if nato is not None:

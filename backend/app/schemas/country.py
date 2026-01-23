@@ -2,7 +2,7 @@ from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from worldwise_core.models.country import GovernmentType, Alliance
+from worldwise_core.models.country import GovernmentType, Alliance, TerritoryType
 
 
 class CountryResponse(BaseModel):
@@ -21,6 +21,13 @@ class CountryResponse(BaseModel):
     currency: str = Field(..., description="Currency code")
     latitude: float = Field(..., description="Capital latitude")
     longitude: float = Field(..., description="Capital longitude")
+    territory_type: TerritoryType = Field(
+        default=TerritoryType.SOVEREIGN_STATE,
+        description="Classification: sovereign state, disputed territory, etc."
+    )
+    parent_country: Optional[str] = Field(
+        None, description="ISO code of parent country for territories"
+    )
     alliances: list[Alliance] = Field(default_factory=list, description="International alliances")
     bordering_countries: list[str] = Field(default_factory=list, description="ISO codes of bordering countries")
     head_of_state: Optional[str] = Field(None, description="Current head of state")
@@ -29,6 +36,8 @@ class CountryResponse(BaseModel):
     interesting_facts: list[str] = Field(default_factory=list, description="Notable facts")
     is_nato_member: bool = Field(..., description="NATO membership status")
     is_eu_member: bool = Field(..., description="EU membership status")
+    is_sovereign: bool = Field(..., description="Is a fully recognized sovereign state")
+    is_territory: bool = Field(..., description="Is a territory (not a sovereign state)")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -40,12 +49,22 @@ class CountryListResponse(BaseModel):
     total: int = Field(..., description="Total number of countries")
 
 
+class ConversationMessage(BaseModel):
+    """A single message in a conversation."""
+
+    role: str = Field(..., description="Role: 'user' or 'assistant'")
+    content: str = Field(..., description="Message content")
+
+
 class AIAskRequest(BaseModel):
     """Request model for AI ask endpoint."""
 
     question: str = Field(..., min_length=1, max_length=1000, description="Question to ask")
     country_codes: Optional[list[str]] = Field(
         None, description="Optional ISO codes to provide context"
+    )
+    conversation_history: Optional[list[ConversationMessage]] = Field(
+        None, description="Previous messages in the conversation for context"
     )
 
 

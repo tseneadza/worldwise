@@ -1,7 +1,12 @@
 import { useQuery, useMutation } from '@tanstack/react-query'
-import { getCountries, getCountry, searchCountries, askQuestion } from '../lib/api'
+import { getCountries, getCountry, searchCountries, askQuestion, type ConversationMessage } from '../lib/api'
 
-export function useCountries(params?: { region?: string; nato?: boolean; eu?: boolean }) {
+export function useCountries(params?: { 
+  region?: string
+  nato?: boolean
+  eu?: boolean
+  territory_type?: string
+}) {
   return useQuery({
     queryKey: ['countries', params],
     queryFn: () => getCountries(params),
@@ -26,7 +31,14 @@ export function useCountrySearch(query: string) {
 
 export function useAskQuestion() {
   return useMutation({
-    mutationFn: ({ question, countryCode }: { question: string; countryCode?: string }) =>
-      askQuestion(question, countryCode),
+    mutationFn: ({ 
+      question, 
+      countryCode,
+      conversationHistory,
+    }: { 
+      question: string
+      countryCode?: string
+      conversationHistory?: ConversationMessage[]
+    }) => askQuestion(question, { countryCode, conversationHistory }),
   })
 }

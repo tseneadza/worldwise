@@ -171,9 +171,18 @@ def ask_question(
                 if not any(c.iso_code == country.iso_code for c in countries):
                     countries.append(country)
 
+        # Convert conversation history to format for AI service
+        history = None
+        if request.conversation_history:
+            history = [
+                {"role": msg.role, "content": msg.content}
+                for msg in request.conversation_history
+            ]
+
         response = ai_service.ask(
             question=request.question,
             countries=countries if countries else None,
+            conversation_history=history,
         )
 
         return AIAskResponse(

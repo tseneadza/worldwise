@@ -97,7 +97,7 @@ Question: {question}
 Answer based ONLY on the countries listed above. If the question asks about countries not in this list, mention that they are not currently in the database but could be added."""
 
 
-GENERATE_COUNTRY_DATA_PROMPT = """Generate comprehensive data for the country: {country_name}
+GENERATE_COUNTRY_DATA_PROMPT = """Generate comprehensive data for the country or territory: {country_name}
 
 You must return ONLY valid JSON matching this exact structure (no markdown, no explanation):
 
@@ -105,7 +105,7 @@ You must return ONLY valid JSON matching this exact structure (no markdown, no e
   "iso_code": "XX",
   "name": "Common Name",
   "official_name": "Official Full Name",
-  "capital": "Capital City",
+  "capital": "Capital City or Administrative Center",
   "region": "Geographic Region",
   "subregion": "Geographic Subregion",
   "population": 0,
@@ -115,18 +115,27 @@ You must return ONLY valid JSON matching this exact structure (no markdown, no e
   "currency": "XXX",
   "latitude": 0.0,
   "longitude": 0.0,
+  "territory_type": "sovereign_state|disputed_territory|dependent_territory|autonomous_region|special_admin",
+  "parent_country": "XX or null",
   "alliances": ["NATO", "UN", "EU", "ASEAN", "AU", "BRICS", "G7", "G20", "Commonwealth"],
   "bordering_countries": ["XX", "YY"],
   "head_of_state": "Name or null",
   "head_of_government": "Name or null",
-  "flag_emoji": "🇽🇽",
+  "flag_emoji": "🇽🇽 or 🏳️",
   "interesting_facts": ["Fact 1", "Fact 2", "Fact 3"]
 }}
 
 Rules:
-- iso_code: Use the 2-letter ISO 3166-1 alpha-2 code
+- iso_code: Use the 2-letter ISO 3166-1 alpha-2 code. For territories without official codes, use XA-XZ range or a reasonable code (e.g., XZ for Tibet)
+- territory_type: CRITICAL - classify correctly:
+  * "sovereign_state" for fully recognized independent nations (USA, France, Japan)
+  * "disputed_territory" for places with contested sovereignty (Tibet, Taiwan, Western Sahara, Kosovo)
+  * "dependent_territory" for territories governed by another nation (Puerto Rico, Guam, Gibraltar)
+  * "autonomous_region" for self-governing areas within a country (Hong Kong, Macau, Catalonia)
+  * "special_admin" for special administrative entities (Vatican City)
+- parent_country: ISO code of the governing/claiming country (e.g., "CN" for Tibet, "US" for Puerto Rico), null for sovereign states
 - government_type: Must be exactly one of the listed options
-- alliances: Only include alliances from the list that the country is actually a member of
-- latitude/longitude: Use the capital city's coordinates
+- alliances: Only include alliances from the list that apply. Territories typically don't have independent alliance memberships
+- latitude/longitude: Use the capital/administrative center coordinates
 - population and area_km2: Use current/recent accurate data
 - Return ONLY the JSON object, no other text"""

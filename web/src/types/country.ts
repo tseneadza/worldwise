@@ -1,3 +1,10 @@
+export type TerritoryType = 
+  | 'sovereign_state'
+  | 'disputed_territory'
+  | 'dependent_territory'
+  | 'autonomous_region'
+  | 'special_admin'
+
 export interface Country {
   iso_code: string
   name: string
@@ -12,12 +19,16 @@ export interface Country {
   currency: string
   latitude: number
   longitude: number
+  territory_type: TerritoryType
+  parent_country: string | null
   alliances: string[]
   bordering_countries: string[]
   head_of_state: string | null
   head_of_government: string | null
   flag_emoji: string | null
   interesting_facts: string[]
+  is_sovereign: boolean
+  is_territory: boolean
 }
 
 export interface AIResponse {

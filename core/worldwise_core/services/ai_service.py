@@ -3,7 +3,7 @@ from typing import Optional
 from pydantic import BaseModel, Field
 from anthropic import Anthropic
 
-from worldwise_core.models.country import Country, GovernmentType, Alliance
+from worldwise_core.models.country import Country, GovernmentType, Alliance, TerritoryType
 from worldwise_core.services.prompts import (
     SYSTEM_PROMPT,
     USER_PROMPT_TEMPLATE,
@@ -41,8 +41,13 @@ class AIService:
 
         context_parts = []
         for country in countries:
+            # Territory type label
+            type_label = ""
+            if country.territory_type != TerritoryType.SOVEREIGN_STATE:
+                type_label = f" [{country.territory_type.value.replace('_', ' ').title()}]"
+            
             parts = [
-                f"**{country.name}** ({country.official_name})",
+                f"**{country.name}**{type_label} ({country.official_name})",
                 f"  - Capital: {country.capital}",
                 f"  - Region: {country.region}, {country.subregion}",
                 f"  - Population: {country.population:,}",
@@ -51,6 +56,8 @@ class AIService:
                 f"  - Languages: {', '.join(country.languages)}",
                 f"  - Currency: {country.currency}",
             ]
+            if country.parent_country:
+                parts.append(f"  - Parent Country: {country.parent_country}")
             if country.alliances:
                 parts.append(f"  - Alliances: {', '.join(a.value for a in country.alliances)}")
             if country.head_of_state:
@@ -69,14 +76,31 @@ class AIService:
         if not countries:
             return "The database is currently empty."
         
+        # Separate sovereign states from territories
+        sovereign = [c for c in countries if c.territory_type == TerritoryType.SOVEREIGN_STATE]
+        territories = [c for c in countries if c.territory_type != TerritoryType.SOVEREIGN_STATE]
+        
         summary_parts = []
-        for country in countries:
-            alliances_str = ", ".join(a.value for a in country.alliances) if country.alliances else "None"
-            summary_parts.append(
-                f"• {country.flag_emoji or '🏳️'} {country.name} ({country.iso_code}) - "
-                f"{country.region}, Pop: {country.population:,}, "
-                f"Gov: {country.government_type.value}, Alliances: {alliances_str}"
-            )
+        
+        if sovereign:
+            summary_parts.append(f"**Sovereign States ({len(sovereign)}):**")
+            for country in sovereign:
+                alliances_str = ", ".join(a.value for a in country.alliances) if country.alliances else "None"
+                summary_parts.append(
+                    f"• {country.flag_emoji or '🏳️'} {country.name} ({country.iso_code}) - "
+                    f"{country.region}, Pop: {country.population:,}, "
+                    f"Gov: {country.government_type.value}, Alliances: {alliances_str}"
+                )
+        
+        if territories:
+            summary_parts.append(f"\n**Territories & Regions ({len(territories)}):**")
+            for country in territories:
+                type_label = country.territory_type.value.replace('_', ' ').title()
+                parent_str = f" (of {country.parent_country})" if country.parent_country else ""
+                summary_parts.append(
+                    f"• {country.flag_emoji or '🏳️'} {country.name} ({country.iso_code}) - "
+                    f"{type_label}{parent_str}, {country.region}, Pop: {country.population:,}"
+                )
         
         return "\n".join(summary_parts)
 
@@ -159,23 +183,40 @@ class AIService:
         self,
         question: str,
         countries: Optional[list[Country]] = None,
+        conversation_history: Optional[list[dict]] = None,
     ) -> AIResponse:
-        """Ask a question about countries."""
+        """Ask a question about countries with optional conversation history."""
         context = self._build_country_context(countries or [])
         user_message = USER_PROMPT_TEMPLATE.format(
             context=context,
             question=question,
         )
 
+        # Build messages list with conversation history
+        messages = []
+        
+        # Include conversation history if provided
+        if conversation_history:
+            for msg in conversation_history:
+                messages.append({
+                    "role": msg["role"],
+                    "content": msg["content"],
+                })
+        
+        # Add the current question
+        messages.append({"role": "user", "content": user_message})
+
         response = self.client.messages.create(
             model=self.model,
             max_tokens=1024,
             system=SYSTEM_PROMPT,
-            messages=[{"role": "user", "content": user_message}],
+            messages=messages,
         )
 
         answer = response.content[0].text
         sources = ["curated_data"] if countries else ["general_knowledge"]
+        if conversation_history:
+            sources.append("conversation_context")
 
         return AIResponse(
             answer=answer,
@@ -233,6 +274,13 @@ class AIService:
             except ValueError:
                 gov_type = GovernmentType.OTHER
 
+            # Parse territory type
+            territory_type_str = data.get("territory_type", "sovereign_state").lower().replace(" ", "_")
+            try:
+                territory_type = TerritoryType(territory_type_str)
+            except ValueError:
+                territory_type = TerritoryType.SOVEREIGN_STATE
+
             # Parse alliances - only keep valid ones
             valid_alliances = []
             for alliance_str in data.get("alliances", []):
@@ -255,6 +303,8 @@ class AIService:
                 currency=data["currency"],
                 latitude=float(data["latitude"]),
                 longitude=float(data["longitude"]),
+                territory_type=territory_type,
+                parent_country=data.get("parent_country"),
                 alliances=valid_alliances,
                 bordering_countries=data.get("bordering_countries", []),
                 head_of_state=data.get("head_of_state"),

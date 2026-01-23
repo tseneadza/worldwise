@@ -3,6 +3,15 @@ from typing import Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class TerritoryType(str, Enum):
+    """Classification of places - countries vs territories vs regions."""
+    SOVEREIGN_STATE = "sovereign_state"          # Fully recognized independent countries
+    DISPUTED_TERRITORY = "disputed_territory"    # Tibet, Taiwan, Western Sahara, Kosovo
+    DEPENDENT_TERRITORY = "dependent_territory"  # Puerto Rico, Guam, Gibraltar
+    AUTONOMOUS_REGION = "autonomous_region"      # Hong Kong, Macau, Catalonia
+    SPECIAL_ADMIN = "special_admin"              # Vatican City, etc.
+
+
 class GovernmentType(str, Enum):
     DEMOCRACY = "democracy"
     MONARCHY = "monarchy"
@@ -29,9 +38,9 @@ class Alliance(str, Enum):
 
 class Country(BaseModel):
     iso_code: str = Field(..., min_length=2, max_length=3, description="ISO 3166-1 alpha-2 or alpha-3 code")
-    name: str = Field(..., description="Common name of the country")
+    name: str = Field(..., description="Common name of the country/territory")
     official_name: str = Field(..., description="Official full name")
-    capital: str = Field(..., description="Capital city")
+    capital: str = Field(..., description="Capital city or administrative center")
     region: str = Field(..., description="Geographic region (e.g., Europe, Asia)")
     subregion: str = Field(..., description="Geographic subregion")
     population: int = Field(..., ge=0, description="Current population")
@@ -42,13 +51,23 @@ class Country(BaseModel):
     latitude: float = Field(..., ge=-90, le=90, description="Capital latitude")
     longitude: float = Field(..., ge=-180, le=180, description="Capital longitude")
 
+    # Territory classification
+    territory_type: TerritoryType = Field(
+        default=TerritoryType.SOVEREIGN_STATE,
+        description="Classification: sovereign state, disputed territory, etc."
+    )
+    parent_country: Optional[str] = Field(
+        None,
+        description="ISO code of parent country (e.g., CN for Tibet, US for Puerto Rico)"
+    )
+
     # Optional fields
     alliances: list[Alliance] = Field(default_factory=list, description="International alliances")
     bordering_countries: list[str] = Field(default_factory=list, description="ISO codes of bordering countries")
     head_of_state: Optional[str] = Field(None, description="Current head of state")
     head_of_government: Optional[str] = Field(None, description="Current head of government")
     flag_emoji: Optional[str] = Field(None, description="Flag emoji")
-    interesting_facts: list[str] = Field(default_factory=list, description="Notable facts about the country")
+    interesting_facts: list[str] = Field(default_factory=list, description="Notable facts")
 
     @property
     def is_nato_member(self) -> bool:
@@ -57,5 +76,13 @@ class Country(BaseModel):
     @property
     def is_eu_member(self) -> bool:
         return Alliance.EU in self.alliances
+
+    @property
+    def is_sovereign(self) -> bool:
+        return self.territory_type == TerritoryType.SOVEREIGN_STATE
+
+    @property
+    def is_territory(self) -> bool:
+        return self.territory_type != TerritoryType.SOVEREIGN_STATE
 
     model_config = ConfigDict(use_enum_values=False)

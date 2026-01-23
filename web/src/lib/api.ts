@@ -9,6 +9,7 @@ export async function getCountries(params?: {
   region?: string
   nato?: boolean
   eu?: boolean
+  territory_type?: string  // 'sovereign_state', 'territories', 'disputed_territory', etc.
 }): Promise<Country[]> {
   const { data } = await api.get('/countries', { params })
   return data.countries || data
@@ -29,10 +30,22 @@ export async function searchCountries(query: string): Promise<Country[]> {
   return data.countries || data
 }
 
-export async function askQuestion(question: string, countryCode?: string): Promise<AIResponse> {
+export interface ConversationMessage {
+  role: 'user' | 'assistant'
+  content: string
+}
+
+export async function askQuestion(
+  question: string,
+  options?: {
+    countryCode?: string
+    conversationHistory?: ConversationMessage[]
+  }
+): Promise<AIResponse> {
   const { data } = await api.post('/ai/ask', {
     question,
-    country_codes: countryCode ? [countryCode] : undefined,
+    country_codes: options?.countryCode ? [options.countryCode] : undefined,
+    conversation_history: options?.conversationHistory,
   })
   return data
 }
