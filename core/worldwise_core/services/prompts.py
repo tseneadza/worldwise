@@ -36,6 +36,67 @@ Examples:
 Return ONLY the JSON array, nothing else."""
 
 
+IS_ADD_COUNTRIES_REQUEST_PROMPT = """Determine if this is a request to ADD or IMPORT countries to the database.
+
+Question: {question}
+
+This is an ADD request if the user is asking to:
+- Add specific countries to the database
+- Import countries
+- Include new countries
+- "Can you add X, Y, Z?"
+- "Please add these countries: ..."
+
+This is NOT an add request if:
+- Just asking about countries
+- Comparing countries
+- Asking what's in the database
+
+Return ONLY "true" or "false" (lowercase, no quotes, no explanation)."""
+
+
+EXTRACT_COUNTRIES_TO_ADD_PROMPT = """Extract the list of country names that the user wants to add to the database.
+
+Request: {question}
+
+Return ONLY a JSON array of country names. Include full country names, not abbreviations.
+Examples:
+- "Add Spain, France and Germany" → ["Spain", "France", "Germany"]
+- "Please add South Korea and Japan to the database" → ["South Korea", "Japan"]
+- "Import these: USA, UK, Brazil" → ["United States", "United Kingdom", "Brazil"]
+
+Return ONLY the JSON array, nothing else."""
+
+
+IS_DATABASE_QUERY_PROMPT = """Determine if this question is asking about what data is available in the database, or requires information about multiple/all countries.
+
+Question: {question}
+
+This is a DATABASE QUERY if the user is asking:
+- What countries are available/stored/in the database
+- List all countries, regions, or alliances
+- Compare multiple countries
+- Filter or search countries by criteria (e.g., "NATO members", "European countries", "largest countries")
+- Questions about the entire dataset
+
+This is NOT a database query if:
+- Asking about a specific country only
+- General geography questions
+- Questions about the app itself
+
+Return ONLY "true" or "false" (lowercase, no quotes, no explanation)."""
+
+
+DATABASE_CONTEXT_TEMPLATE = """You have access to the WorldWise database containing {count} countries.
+
+Here is a summary of all countries in the database:
+{summary}
+
+Question: {question}
+
+Answer based ONLY on the countries listed above. If the question asks about countries not in this list, mention that they are not currently in the database but could be added."""
+
+
 GENERATE_COUNTRY_DATA_PROMPT = """Generate comprehensive data for the country: {country_name}
 
 You must return ONLY valid JSON matching this exact structure (no markdown, no explanation):

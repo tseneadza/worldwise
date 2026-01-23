@@ -75,8 +75,10 @@ def ask_question(
     - **question**: The question to ask
     - **country_codes**: Optional list of ISO codes to provide context
 
-    If countries mentioned in the question are not in the database,
-    they will be automatically added.
+    Features:
+    - Countries mentioned in questions are automatically added if not in DB
+    - Database-wide queries (e.g., "What countries do you have?") get full context
+    - You can request to add countries: "Add Spain, Italy, Portugal to the database"
     """
     if ai_service is None:
         raise HTTPException(
@@ -85,47 +87,99 @@ def ask_question(
         )
 
     repo = CountryRepository(session)
-    countries: list[Country] = []
-    added_countries: list[str] = []
-
-    # If specific codes provided, use those
-    if request.country_codes:
-        for code in request.country_codes:
-            country = repo.get_by_code(code)
-            if country:
-                countries.append(country)
-
-    # Identify countries mentioned in the question
-    mentioned_countries = ai_service.identify_countries(request.question)
-
-    for country_name in mentioned_countries:
-        # Try to find or create the country
-        country = _find_or_create_country(country_name, repo, ai_service)
-        if country and country not in countries:
-            # Check if this was a new addition
-            if not any(c.iso_code == country.iso_code for c in countries):
-                countries.append(country)
-                # Track if we just added it
-                existing_before = repo.search_by_name(country_name)
-                if len(existing_before) == 1 and existing_before[0].iso_code == country.iso_code:
-                    # This might be newly added - check by comparing
-                    pass
 
     try:
+        # Check if this is a request to add countries
+        if ai_service.is_add_countries_request(request.question):
+            print(f"➕ Add countries request detected: {request.question[:50]}...")
+            countries_to_add = ai_service.extract_countries_to_add(request.question)
+            
+            added = []
+            already_exists = []
+            failed = []
+            
+            for country_name in countries_to_add:
+                # Check if already exists
+                existing = repo.search_by_name(country_name)
+                if existing:
+                    already_exists.append(f"{existing[0].flag_emoji or '🏳️'} {existing[0].name}")
+                    continue
+                
+                # Try to generate and add
+                print(f"  🌍 Generating {country_name}...")
+                new_country = ai_service.generate_country_data(country_name)
+                if new_country:
+                    # Check ISO code doesn't already exist
+                    if not repo.exists(new_country.iso_code):
+                        saved = repo.create(new_country)
+                        added.append(f"{saved.flag_emoji or '🏳️'} {saved.name}")
+                        print(f"  ✅ Added {saved.name} ({saved.iso_code})")
+                    else:
+                        already_exists.append(f"{new_country.flag_emoji or '🏳️'} {new_country.name}")
+                else:
+                    failed.append(country_name)
+                    print(f"  ❌ Failed to generate {country_name}")
+            
+            # Build response message
+            parts = []
+            if added:
+                parts.append(f"**Successfully added {len(added)} countries:**\n" + ", ".join(added))
+            if already_exists:
+                parts.append(f"**Already in database ({len(already_exists)}):**\n" + ", ".join(already_exists))
+            if failed:
+                parts.append(f"**Could not add ({len(failed)}):**\n" + ", ".join(failed))
+            
+            answer = "\n\n".join(parts) if parts else "No countries were specified to add."
+            
+            return AIAskResponse(
+                answer=answer,
+                confidence=1.0,
+                sources=["bulk_add", f"added_{len(added)}", f"exists_{len(already_exists)}"],
+            )
+
+        # Check if this is a database-wide query
+        if ai_service.is_database_query(request.question):
+            print(f"📊 Database query detected: {request.question[:50]}...")
+            all_countries = repo.get_all()
+            response = ai_service.ask_with_database_context(
+                question=request.question,
+                all_countries=all_countries,
+            )
+            return AIAskResponse(
+                answer=response.answer,
+                confidence=response.confidence,
+                sources=response.sources,
+            )
+
+        # Standard query - find/create specific countries
+        countries: list[Country] = []
+
+        # If specific codes provided, use those
+        if request.country_codes:
+            for code in request.country_codes:
+                country = repo.get_by_code(code)
+                if country:
+                    countries.append(country)
+
+        # Identify countries mentioned in the question
+        mentioned_countries = ai_service.identify_countries(request.question)
+
+        for country_name in mentioned_countries:
+            # Try to find or create the country
+            country = _find_or_create_country(country_name, repo, ai_service)
+            if country and country not in countries:
+                if not any(c.iso_code == country.iso_code for c in countries):
+                    countries.append(country)
+
         response = ai_service.ask(
             question=request.question,
             countries=countries if countries else None,
         )
 
-        # Build source list
-        sources = response.sources.copy()
-        if added_countries:
-            sources.append(f"newly_added: {', '.join(added_countries)}")
-
         return AIAskResponse(
             answer=response.answer,
             confidence=response.confidence,
-            sources=sources,
+            sources=response.sources,
         )
     except Exception as e:
         raise HTTPException(

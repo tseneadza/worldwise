@@ -19,6 +19,11 @@ export async function getCountry(code: string): Promise<Country> {
   return data
 }
 
+export async function ensureCountry(code: string): Promise<Country> {
+  const { data } = await api.get(`/countries/${code}/ensure`)
+  return data
+}
+
 export async function searchCountries(query: string): Promise<Country[]> {
   const { data } = await api.get('/countries/search', { params: { q: query } })
   return data.countries || data

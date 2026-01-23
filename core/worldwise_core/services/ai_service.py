@@ -9,6 +9,10 @@ from worldwise_core.services.prompts import (
     USER_PROMPT_TEMPLATE,
     IDENTIFY_COUNTRIES_PROMPT,
     GENERATE_COUNTRY_DATA_PROMPT,
+    IS_DATABASE_QUERY_PROMPT,
+    DATABASE_CONTEXT_TEMPLATE,
+    IS_ADD_COUNTRIES_REQUEST_PROMPT,
+    EXTRACT_COUNTRIES_TO_ADD_PROMPT,
 )
 
 
@@ -59,6 +63,97 @@ class AIService:
             context_parts.append("\n".join(parts))
 
         return "\n\n".join(context_parts)
+
+    def _build_database_summary(self, countries: list[Country]) -> str:
+        """Build a concise summary of all countries for database queries."""
+        if not countries:
+            return "The database is currently empty."
+        
+        summary_parts = []
+        for country in countries:
+            alliances_str = ", ".join(a.value for a in country.alliances) if country.alliances else "None"
+            summary_parts.append(
+                f"• {country.flag_emoji or '🏳️'} {country.name} ({country.iso_code}) - "
+                f"{country.region}, Pop: {country.population:,}, "
+                f"Gov: {country.government_type.value}, Alliances: {alliances_str}"
+            )
+        
+        return "\n".join(summary_parts)
+
+    def is_database_query(self, question: str) -> bool:
+        """Check if a question requires database-wide context."""
+        prompt = IS_DATABASE_QUERY_PROMPT.format(question=question)
+        
+        response = self.client.messages.create(
+            model=self.model,
+            max_tokens=10,
+            messages=[{"role": "user", "content": prompt}],
+        )
+        
+        result = response.content[0].text.strip().lower()
+        return result == "true"
+
+    def is_add_countries_request(self, question: str) -> bool:
+        """Check if this is a request to add countries to the database."""
+        prompt = IS_ADD_COUNTRIES_REQUEST_PROMPT.format(question=question)
+        
+        response = self.client.messages.create(
+            model=self.model,
+            max_tokens=10,
+            messages=[{"role": "user", "content": prompt}],
+        )
+        
+        result = response.content[0].text.strip().lower()
+        return result == "true"
+
+    def extract_countries_to_add(self, question: str) -> list[str]:
+        """Extract country names from an add request."""
+        prompt = EXTRACT_COUNTRIES_TO_ADD_PROMPT.format(question=question)
+        
+        response = self.client.messages.create(
+            model=self.model,
+            max_tokens=256,
+            messages=[{"role": "user", "content": prompt}],
+        )
+        
+        try:
+            text = response.content[0].text.strip()
+            # Handle potential markdown code blocks
+            if text.startswith("```"):
+                text = text.split("```")[1]
+                if text.startswith("json"):
+                    text = text[4:]
+            countries = json.loads(text)
+            return countries if isinstance(countries, list) else []
+        except (json.JSONDecodeError, IndexError):
+            return []
+
+    def ask_with_database_context(
+        self,
+        question: str,
+        all_countries: list[Country],
+    ) -> AIResponse:
+        """Answer a question with full database context."""
+        summary = self._build_database_summary(all_countries)
+        user_message = DATABASE_CONTEXT_TEMPLATE.format(
+            count=len(all_countries),
+            summary=summary,
+            question=question,
+        )
+        
+        response = self.client.messages.create(
+            model=self.model,
+            max_tokens=1024,
+            system=SYSTEM_PROMPT,
+            messages=[{"role": "user", "content": user_message}],
+        )
+        
+        answer = response.content[0].text
+        return AIResponse(
+            answer=answer,
+            confidence=0.95,
+            sources=["database_query", f"{len(all_countries)}_countries"],
+        )
 
     def ask(
         self,

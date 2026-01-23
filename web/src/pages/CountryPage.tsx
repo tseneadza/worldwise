@@ -1,6 +1,7 @@
 import { useParams, Link } from 'react-router-dom'
 import { useCountry } from '../hooks/useCountries'
 import { CountryMap } from '../components/CountryMap'
+import { BorderingCountryLink } from '../components/BorderingCountryLink'
 
 export function CountryPage() {
   const { code } = useParams<{ code: string }>()
@@ -104,15 +105,19 @@ export function CountryPage() {
           <div>
             <h2 className="text-xl font-semibold mb-4">Location</h2>
             <CountryMap country={country} className="h-64 rounded-lg" />
-
-            {country.bordering_countries.length > 0 && (
-              <div className="mt-4">
-                <h3 className="font-semibold mb-2">Bordering Countries</h3>
-                <p className="text-gray-600">{country.bordering_countries.join(', ')}</p>
-              </div>
-            )}
           </div>
         </div>
+
+        {country.bordering_countries.length > 0 && (
+          <div className="px-6 pb-6">
+            <h3 className="font-semibold mb-2">Bordering Countries</h3>
+            <div className="flex flex-wrap gap-2">
+              {country.bordering_countries.map((code) => (
+                <BorderingCountryLink key={code} isoCode={code} />
+              ))}
+            </div>
+          </div>
+        )}
 
         {country.interesting_facts.length > 0 && (
           <div className="p-6 bg-green-50 border-t">
