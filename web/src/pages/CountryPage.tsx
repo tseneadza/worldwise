@@ -1,5 +1,5 @@
 import { useParams, Link } from 'react-router-dom'
-import { useCountry } from '../hooks/useCountries'
+import { useCountry, useCountryDishes } from '../hooks/useCountries'
 import { CountryMap } from '../components/CountryMap'
 import { BorderingCountryLink } from '../components/BorderingCountryLink'
 import { LeaderHoverCard } from '../components/LeaderHoverCard'
@@ -7,6 +7,7 @@ import { LeaderHoverCard } from '../components/LeaderHoverCard'
 export function CountryPage() {
   const { code } = useParams<{ code: string }>()
   const { data: country, isLoading, error } = useCountry(code!)
+  const { data: dishes } = useCountryDishes(code!)
 
   if (isLoading) {
     return <div className="text-center py-8">Loading...</div>
@@ -118,6 +119,21 @@ export function CountryPage() {
           <div>
             <h2 className="text-xl font-semibold mb-4">Location</h2>
             <CountryMap country={country} className="h-64 rounded-lg" />
+          </div>
+        </div>
+
+        <div className="px-6 pb-2">
+          <div className="rounded-lg border border-orange-200 bg-orange-50 p-4">
+            <h2 className="text-lg font-semibold mb-1">National Dish</h2>
+            <p className="text-gray-700">
+              {dishes?.national_dish?.dish_name || 'Cuisine details are being prepared.'}
+            </p>
+            <Link
+              to={`/country/${country.iso_code}/dishes`}
+              className="inline-block mt-2 text-primary-700 hover:underline"
+            >
+              Explore popular dishes and recipes &rarr;
+            </Link>
           </div>
         </div>
 

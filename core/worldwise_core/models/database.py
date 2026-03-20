@@ -98,3 +98,13 @@ class CountryDB(Base):
             flag_emoji=country.flag_emoji,
             interesting_facts=json.dumps(country.interesting_facts) if country.interesting_facts else None,
         )
+
+
+class DishDB(Base):
+    __tablename__ = "country_dishes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    iso_code: Mapped[str] = mapped_column(String(3), nullable=False, index=True)
+    dish_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    dish_role: Mapped[str] = mapped_column(String(20), nullable=False, index=True)  # national|popular
+    recipe: Mapped[Optional[str]] = mapped_column(Text, nullable=True)

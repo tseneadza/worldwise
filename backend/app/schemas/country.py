@@ -51,6 +51,22 @@ class CountryListResponse(BaseModel):
     total: int = Field(..., description="Total number of countries")
 
 
+class DishResponse(BaseModel):
+    """Dish data for a country."""
+
+    dish_name: str = Field(..., description="Dish name")
+    dish_role: str = Field(..., description="Role: national or popular")
+    recipe: Optional[str] = Field(None, description="Recipe text")
+
+
+class CountryDishesResponse(BaseModel):
+    """Response model for country dish drilldown."""
+
+    iso_code: str = Field(..., description="ISO 3166-1 alpha code")
+    national_dish: Optional[DishResponse] = Field(None, description="The national dish")
+    popular_dishes: list[DishResponse] = Field(default_factory=list, description="Other popular dishes")
+
+
 class ConversationMessage(BaseModel):
     """A single message in a conversation."""
 

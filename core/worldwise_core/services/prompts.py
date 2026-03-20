@@ -143,3 +143,27 @@ Rules:
 - head_of_state_image_url: Official portrait URL from Wikipedia Commons (format: https://upload.wikimedia.org/wikipedia/commons/thumb/.../Name.jpg/200px-Name.jpg) or null if unavailable
 - head_of_government_image_url: Same format as above, or null. If head of state and government are the same person, use the same URL
 - Return ONLY the JSON object, no other text"""
+
+
+GENERATE_DISHES_PROMPT = """Generate cuisine data for the country or territory: {country_name}
+
+Return ONLY valid JSON (no markdown, no explanation) with this exact structure:
+{{
+  "national_dish": {{
+    "name": "Dish name",
+    "recipe": "A concise home-cook recipe with ingredients and steps, or null if unavailable"
+  }},
+  "popular_dishes": [
+    {{
+      "name": "Dish name",
+      "recipe": "A concise home-cook recipe with ingredients and steps, or null if unavailable"
+    }}
+  ]
+}}
+
+Rules:
+- Include 1 national dish and 4-6 popular dishes.
+- Do not repeat the national dish in popular_dishes.
+- Keep recipes practical and concise (around 6-12 steps max).
+- If uncertain on a recipe, return null for that recipe instead of guessing.
+- Return ONLY the JSON object, no other text."""

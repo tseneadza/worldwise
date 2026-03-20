@@ -13,6 +13,7 @@ from worldwise_core.services.prompts import (
     DATABASE_CONTEXT_TEMPLATE,
     IS_ADD_COUNTRIES_REQUEST_PROMPT,
     EXTRACT_COUNTRIES_TO_ADD_PROMPT,
+    GENERATE_DISHES_PROMPT,
 )
 
 
@@ -22,8 +23,18 @@ class AIResponse(BaseModel):
     sources: list[str] = Field(default_factory=list, description="Data sources used")
 
 
+class DishAIData(BaseModel):
+    name: str = Field(..., description="Dish name")
+    recipe: Optional[str] = Field(None, description="Recipe text")
+
+
+class CountryDishesAIResponse(BaseModel):
+    national_dish: DishAIData
+    popular_dishes: list[DishAIData] = Field(default_factory=list)
+
+
 class AIService:
-    def __init__(self, api_key: str, model: str = "claude-sonnet-4-20250514"):
+    def __init__(self, api_key: str, model: str = "claude-sonnet-4-6"):
         self.api_key = api_key
         self.model = model
         self._client: Optional[Anthropic] = None
@@ -33,6 +44,39 @@ class AIService:
         if self._client is None:
             self._client = Anthropic(api_key=self.api_key)
         return self._client
+
+    def _messages_create(self, *, method_name: str, hypothesis_id: str, **kwargs):
+        """
+        Wrapper for Anthropic calls.
+
+        If the configured model isn't available for the user's API key
+        (e.g. 404 not_found_error), automatically fall back to the first
+        model that is available in `client.models.list()`.
+        """
+        requested_model = kwargs.get("model", self.model)
+        try:
+            return self.client.messages.create(**kwargs)
+        except Exception as e:
+            # If the configured model isn't available for the provided API key,
+            # try the first available model from the account.
+            if "not_found_error" in str(e) and requested_model:
+                try:
+                    models = self.client.models.list()
+                    candidates = getattr(models, "data", []) or []
+                    fallback_model = None
+                    for m in candidates:
+                        m_id = getattr(m, "id", None)
+                        if m_id:
+                            fallback_model = m_id
+                            break
+
+                    if fallback_model and fallback_model != requested_model:
+                        kwargs["model"] = fallback_model
+                        return self.client.messages.create(**kwargs)
+                except Exception:
+                    pass
+
+            raise
 
     def _build_country_context(self, countries: list[Country]) -> str:
         """Build context string from country data."""
@@ -108,7 +152,9 @@ class AIService:
         """Check if a question requires database-wide context."""
         prompt = IS_DATABASE_QUERY_PROMPT.format(question=question)
         
-        response = self.client.messages.create(
+        response = self._messages_create(
+            method_name="is_database_query",
+            hypothesis_id="H1",
             model=self.model,
             max_tokens=10,
             messages=[{"role": "user", "content": prompt}],
@@ -121,7 +167,9 @@ class AIService:
         """Check if this is a request to add countries to the database."""
         prompt = IS_ADD_COUNTRIES_REQUEST_PROMPT.format(question=question)
         
-        response = self.client.messages.create(
+        response = self._messages_create(
+            method_name="is_add_countries_request",
+            hypothesis_id="H1",
             model=self.model,
             max_tokens=10,
             messages=[{"role": "user", "content": prompt}],
@@ -134,7 +182,9 @@ class AIService:
         """Extract country names from an add request."""
         prompt = EXTRACT_COUNTRIES_TO_ADD_PROMPT.format(question=question)
         
-        response = self.client.messages.create(
+        response = self._messages_create(
+            method_name="extract_countries_to_add",
+            hypothesis_id="H1",
             model=self.model,
             max_tokens=256,
             messages=[{"role": "user", "content": prompt}],
@@ -165,7 +215,9 @@ class AIService:
             question=question,
         )
         
-        response = self.client.messages.create(
+        response = self._messages_create(
+            method_name="ask_with_database_context",
+            hypothesis_id="H1",
             model=self.model,
             max_tokens=1024,
             system=SYSTEM_PROMPT,
@@ -206,7 +258,9 @@ class AIService:
         # Add the current question
         messages.append({"role": "user", "content": user_message})
 
-        response = self.client.messages.create(
+        response = self._messages_create(
+            method_name="ask",
+            hypothesis_id="H1",
             model=self.model,
             max_tokens=1024,
             system=SYSTEM_PROMPT,
@@ -228,7 +282,9 @@ class AIService:
         """Identify country names mentioned in a question."""
         prompt = IDENTIFY_COUNTRIES_PROMPT.format(question=question)
 
-        response = self.client.messages.create(
+        response = self._messages_create(
+            method_name="identify_countries",
+            hypothesis_id="H1",
             model=self.model,
             max_tokens=256,
             messages=[{"role": "user", "content": prompt}],
@@ -250,7 +306,9 @@ class AIService:
         """Generate comprehensive country data using AI."""
         prompt = GENERATE_COUNTRY_DATA_PROMPT.format(country_name=country_name)
 
-        response = self.client.messages.create(
+        response = self._messages_create(
+            method_name="generate_country_data",
+            hypothesis_id="H1",
             model=self.model,
             max_tokens=1024,
             messages=[{"role": "user", "content": prompt}],
@@ -317,4 +375,43 @@ class AIService:
         except (json.JSONDecodeError, KeyError, ValueError) as e:
             # Log error in production; for now return None
             print(f"Failed to generate country data for {country_name}: {e}")
+            return None
+
+    def generate_country_dishes(self, country_name: str) -> Optional[CountryDishesAIResponse]:
+        """Generate a country's national and popular dishes with recipes."""
+        prompt = GENERATE_DISHES_PROMPT.format(country_name=country_name)
+
+        response = self._messages_create(
+            method_name="generate_country_dishes",
+            hypothesis_id="H1",
+            model=self.model,
+            max_tokens=1500,
+            messages=[{"role": "user", "content": prompt}],
+        )
+
+        try:
+            text = response.content[0].text.strip()
+            if text.startswith("```"):
+                text = text.split("```")[1]
+                if text.startswith("json"):
+                    text = text[4:]
+                text = text.strip()
+
+            data = json.loads(text)
+            parsed = CountryDishesAIResponse(**data)
+
+            # Ensure popular list doesn't duplicate national dish by name.
+            national_name = parsed.national_dish.name.strip().lower()
+            unique_popular = []
+            seen = {national_name}
+            for dish in parsed.popular_dishes:
+                name_key = dish.name.strip().lower()
+                if name_key and name_key not in seen:
+                    seen.add(name_key)
+                    unique_popular.append(dish)
+
+            parsed.popular_dishes = unique_popular
+            return parsed
+        except (json.JSONDecodeError, KeyError, ValueError) as e:
+            print(f"Failed to generate dishes for {country_name}: {e}")
             return None

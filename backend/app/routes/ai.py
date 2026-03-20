@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from worldwise_core.models.country import Country
 from worldwise_core.services.ai_service import AIService
 from worldwise_core.services.country_repository import CountryRepository
+from worldwise_core.services.dish_repository import DishRepository
 
 from app.config import Settings, get_settings
 from app.schemas.country import AIAskRequest, AIAskResponse
@@ -37,6 +38,24 @@ def _find_or_create_country(
         # Check if ISO code already exists (avoid duplicates)
         if not repo.exists(new_country.iso_code):
             saved = repo.create(new_country)
+            dish_repo = DishRepository(repo.session)
+            if not dish_repo.has_dishes_for_country(saved.iso_code):
+                dishes = ai_service.generate_country_dishes(saved.name)
+                if dishes:
+                    payload = [{
+                        "dish_name": dishes.national_dish.name,
+                        "dish_role": "national",
+                        "recipe": dishes.national_dish.recipe,
+                    }]
+                    payload.extend(
+                        {
+                            "dish_name": d.name,
+                            "dish_role": "popular",
+                            "recipe": d.recipe,
+                        }
+                        for d in dishes.popular_dishes
+                    )
+                    dish_repo.upsert_dishes_for_country(saved.iso_code, payload)
             print(f"✅ Added '{saved.name}' ({saved.iso_code}) to database!")
             return saved
         else:
@@ -57,6 +76,7 @@ def get_ai_service(
     """Get AI service if API key is configured."""
     if not settings.anthropic_api_key:
         return None
+
     return AIService(
         api_key=settings.anthropic_api_key,
         model=settings.anthropic_model,
@@ -112,6 +132,24 @@ def ask_question(
                     # Check ISO code doesn't already exist
                     if not repo.exists(new_country.iso_code):
                         saved = repo.create(new_country)
+                        dish_repo = DishRepository(repo.session)
+                        if not dish_repo.has_dishes_for_country(saved.iso_code):
+                            dishes = ai_service.generate_country_dishes(saved.name)
+                            if dishes:
+                                payload = [{
+                                    "dish_name": dishes.national_dish.name,
+                                    "dish_role": "national",
+                                    "recipe": dishes.national_dish.recipe,
+                                }]
+                                payload.extend(
+                                    {
+                                        "dish_name": d.name,
+                                        "dish_role": "popular",
+                                        "recipe": d.recipe,
+                                    }
+                                    for d in dishes.popular_dishes
+                                )
+                                dish_repo.upsert_dishes_for_country(saved.iso_code, payload)
                         added.append(f"{saved.flag_emoji or '🏳️'} {saved.name}")
                         print(f"  ✅ Added {saved.name} ({saved.iso_code})")
                     else:

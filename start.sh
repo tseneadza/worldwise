@@ -4,7 +4,7 @@
 
 cd "$(dirname "$0")"
 
-FRONTEND_PORT=5173
+FRONTEND_PORT=5112
 BACKEND_PORT=8000
 
 echo "🌍 Starting WorldWise..."

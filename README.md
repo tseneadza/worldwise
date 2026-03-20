@@ -67,7 +67,7 @@ ANTHROPIC_API_KEY=your_api_key_here
 # Terminal 1: Start backend (runs on http://localhost:8000)
 uv run uvicorn backend.app.main:app --reload
 
-# Terminal 2: Start frontend (runs on http://localhost:5173)
+# Terminal 2: Start frontend (runs on http://localhost:5112)
 cd web && npm run dev
 ```
 
@@ -95,10 +95,19 @@ The frontend will:
 
 ### 4. Access the Application
 
-- **Web App**: http://localhost:5173
+- **Web App**: http://localhost:5112
 - **API Docs**: http://localhost:8000/docs
 - **API Alternative Docs**: http://localhost:8000/redoc
 - **API Root**: http://localhost:8000/
+
+### Ports
+
+| Service   | Port | Configured in |
+| --------- | ---- | -------------- |
+| Frontend  | 5112 | `app.json` (Hub), `web/vite.config.ts`, `start.sh` |
+| Backend   | 8000 | `start.sh` (and uvicorn default) |
+
+When changing the frontend port, update all three so the Hub, Vite dev server, and start script stay in sync.
 
 ## Features
 
@@ -112,6 +121,7 @@ The frontend will:
   - Interactive map showing country location
   - Alliances and bordering countries
   - Interesting facts
+  - National dish drill-down with popular dishes and recipes
 - **AI Assistant**: Ask natural language questions about countries
   - Context-aware answers using country data
   - Confidence scores and source attribution
@@ -148,6 +158,7 @@ uv run worldwise lookup US --json
 
 - `GET /api/countries` - List all countries (with optional filters)
 - `GET /api/countries/{code}` - Get country by ISO code
+- `GET /api/countries/{code}/dishes` - Get national + popular dishes (with recipes when available)
 - `GET /api/countries/search?q={query}` - Search countries
 - `POST /api/ai/ask` - Ask AI questions
 
@@ -181,7 +192,21 @@ The application uses SQLite for development. The database file is created at:
 - Country data is **persistent** - it's stored in the SQLite database and reused across app restarts
 - The database is part of the app's core functionality - all country information comes from it
 - **AI responses are NOT saved** to the database - they're generated on-demand from the Anthropic API
-- The database stores: country facts, capitals, populations, alliances, etc. (see `core/worldwise_core/data/countries.json` for the seed data)
+- The database stores: country facts, capitals, populations, alliances, and dish data
+
+**One-time dishes seed (for existing countries):**
+```bash
+uv run python scripts/seed_dishes.py
+```
+
+Optional:
+```bash
+uv run python scripts/seed_dishes.py --limit 20
+```
+
+Notes:
+- Requires `ANTHROPIC_API_KEY` in `.env`
+- After this one-time load, new AI-added countries will get dishes during country creation
 
 ### Project Architecture
 
@@ -201,7 +226,7 @@ The application uses SQLite for development. The database file is created at:
 ### Frontend won't start
 - Ensure Node.js 20+ is installed
 - Run `cd web && npm install`
-- Check that port 5173 is not in use
+- Check that port 5112 is not in use
 
 ### AI features not working
 - Ensure `ANTHROPIC_API_KEY` is set in `.env`

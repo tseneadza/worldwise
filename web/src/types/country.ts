@@ -38,3 +38,15 @@ export interface AIResponse {
   confidence: number
   sources: string[]
 }
+
+export interface Dish {
+  dish_name: string
+  dish_role: 'national' | 'popular'
+  recipe: string | null
+}
+
+export interface CountryDishesResponse {
+  iso_code: string
+  national_dish: Dish | null
+  popular_dishes: Dish[]
+}

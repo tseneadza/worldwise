@@ -6,9 +6,15 @@ from sqlalchemy.orm import Session
 from worldwise_core.models.country import Country, Alliance, TerritoryType
 from worldwise_core.services.ai_service import AIService
 from worldwise_core.services.country_repository import CountryRepository
+from worldwise_core.services.dish_repository import DishRepository
 
 from app.config import Settings, get_settings
-from app.schemas.country import CountryResponse, CountryListResponse
+from app.schemas.country import (
+    CountryResponse,
+    CountryListResponse,
+    DishResponse,
+    CountryDishesResponse,
+)
 
 router = APIRouter(prefix="/countries", tags=["countries"])
 
@@ -61,6 +67,56 @@ def country_to_response(country: Country) -> CountryResponse:
         is_sovereign=country.is_sovereign,
         is_territory=country.is_territory,
     )
+
+
+def _to_dishes_response(iso_code: str, rows: list) -> CountryDishesResponse:
+    national_row = next((r for r in rows if r.dish_role == "national"), None)
+    popular_rows = [r for r in rows if r.dish_role == "popular"]
+    return CountryDishesResponse(
+        iso_code=iso_code.upper(),
+        national_dish=DishResponse(
+            dish_name=national_row.dish_name,
+            dish_role=national_row.dish_role,
+            recipe=national_row.recipe,
+        ) if national_row else None,
+        popular_dishes=[
+            DishResponse(dish_name=r.dish_name, dish_role=r.dish_role, recipe=r.recipe)
+            for r in popular_rows
+        ],
+    )
+
+
+def ensure_dishes_for_country(
+    iso_code: str,
+    country_name: str,
+    dish_repo: DishRepository,
+    ai_service: Optional[AIService],
+) -> list:
+    """Ensure dish rows exist for a country, generating via AI if needed."""
+    if dish_repo.has_dishes_for_country(iso_code):
+        return dish_repo.get_dishes_for_country(iso_code)
+
+    if ai_service is None:
+        return []
+
+    generated = ai_service.generate_country_dishes(country_name)
+    if generated is None:
+        return []
+
+    rows_payload = [{
+        "dish_name": generated.national_dish.name,
+        "dish_role": "national",
+        "recipe": generated.national_dish.recipe,
+    }]
+    rows_payload.extend(
+        {
+            "dish_name": d.name,
+            "dish_role": "popular",
+            "recipe": d.recipe,
+        }
+        for d in generated.popular_dishes
+    )
+    return dish_repo.upsert_dishes_for_country(iso_code, rows_payload)
 
 
 @router.get("", response_model=CountryListResponse)
@@ -254,6 +310,13 @@ def ensure_country(
 
     # Save to database
     saved_country = repo.create(new_country)
+    dish_repo = DishRepository(session)
+    ensure_dishes_for_country(
+        iso_code=saved_country.iso_code,
+        country_name=saved_country.name,
+        dish_repo=dish_repo,
+        ai_service=ai_service,
+    )
     print(f"✅ Added '{saved_country.name}' ({saved_country.iso_code}) to database!")
 
     return country_to_response(saved_country)
@@ -276,3 +339,32 @@ def get_country(
         raise HTTPException(status_code=404, detail=f"Country '{iso_code}' not found")
 
     return country_to_response(country)
+
+
+@router.get("/{iso_code}/dishes", response_model=CountryDishesResponse)
+def get_country_dishes(
+    iso_code: str,
+    session: Annotated[Session, Depends(get_db)],
+    ai_service: Annotated[Optional[AIService], Depends(get_ai_service)],
+) -> CountryDishesResponse:
+    """Get national and popular dishes for a country."""
+    country_repo = CountryRepository(session)
+    dish_repo = DishRepository(session)
+
+    country = country_repo.get_by_code(iso_code)
+    if not country:
+        raise HTTPException(status_code=404, detail=f"Country '{iso_code}' not found")
+
+    rows = ensure_dishes_for_country(
+        iso_code=country.iso_code,
+        country_name=country.name,
+        dish_repo=dish_repo,
+        ai_service=ai_service,
+    )
+    if not rows and ai_service is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Dishes for '{country.name}' not found and AI service not configured.",
+        )
+
+    return _to_dishes_response(country.iso_code, rows)

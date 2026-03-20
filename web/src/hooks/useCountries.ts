@@ -1,5 +1,5 @@
 import { useQuery, useMutation } from '@tanstack/react-query'
-import { getCountries, getCountry, searchCountries, askQuestion, type ConversationMessage } from '../lib/api'
+import { getCountries, getCountry, getCountryDishes, searchCountries, askQuestion, type ConversationMessage } from '../lib/api'
 
 export function useCountries(params?: { 
   region?: string
@@ -17,6 +17,14 @@ export function useCountry(code: string) {
   return useQuery({
     queryKey: ['country', code],
     queryFn: () => getCountry(code),
+    enabled: !!code,
+  })
+}
+
+export function useCountryDishes(code: string) {
+  return useQuery({
+    queryKey: ['country', code, 'dishes'],
+    queryFn: () => getCountryDishes(code),
     enabled: !!code,
   })
 }

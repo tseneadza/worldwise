@@ -10,7 +10,7 @@
   "web": {
     "enabled": true,
     "entry": "start.sh",
-    "port": 5173,
+    "port": 5112,
     "framework": "fullstack",
     "command": ["./start.sh"]
   },
