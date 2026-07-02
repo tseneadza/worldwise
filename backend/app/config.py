@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     debug: bool = False
 
     # CORS
-    cors_origins: list[str] = ["http://localhost:3000", "http://localhost:5112"]
+    cors_origins: list[str] = ["http://localhost:3000", "http://localhost:5173"]
 
     # AI Service
     anthropic_api_key: Optional[str] = None
